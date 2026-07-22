@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plant Vision AI - Multi-Crop Diagnostic Console</title>
+  <meta name="description" content="Multi-crop plant leaf disease analyzer integrating PyTorch CNN & Cotton/Apple models, Open-Meteo live climate metrics, soil profiling, N-P-K recommendations, PDF reports, and voice advisory.">
+  
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+
+  <!-- Glass Navbar -->
+  <nav class="navbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <i class="fa-solid fa-seedling"></i>
+      </div>
+      <div>
+        <h2 class="brand-title">Plant Vision AI</h2>
+        <span class="brand-badge">Apple + Cotton + Hibiscus</span>
+      </div>
+    </div>
+    
+    <div class="nav-actions" style="display: flex; gap: 0.8rem; align-items: center;">
+      <!-- Language Selector -->
+      <select id="langSelect" class="form-control" onchange="changeLanguage()" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; border-radius: 20px; background: rgba(255,255,255,0.05); color: var(--text-main); font-weight: 600; cursor: pointer; width: auto; height: auto; margin-bottom: 0;">
+        <option value="en" selected>English 🇺🇸</option>
+        <option value="hi">हिंदी (Hindi) 🇮🇳</option>
+        <option value="mr">मराठी (Marathi) 🇮🇳</option>
+        <option value="es">Español (Spanish) 🇪🇸</option>
+      </select>
+
+      <button id="apiKeyBtn" class="btn-api-key" onclick="openApiKeyModal()">
+        <i class="fa-solid fa-key"></i>
+        <span id="apiKeyBtnText">Configure AI Key</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Dashboard Grid Wrapper -->
+  <div class="dashboard-wrapper">
+    
+    <!-- Left Sidebar: Controls & Inputs -->
+    <aside class="sidebar-panel">
+      <div>
+        <div class="panel-section-title">
+          <i class="fa-solid fa-camera"></i> <span id="scanInputTitle">Scan Input</span>
+        </div>
+        
+        <!-- Drag & Drop Zone -->
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <div class="drop-zone-icon">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <p class="drop-zone-text" id="dragDropText">
+            Drag & drop leaf image here, or <span>browse file</span>
+          </p>
+          <input type="file" id="fileInput" accept="image/*" style="display: none;">
+        </div>
+
+        <button type="button" class="btn-submit" onclick="openCameraModal()" style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); color: var(--text-main); margin-top: 0.6rem;">
+          <i class="fa-solid fa-video" style="color: var(--accent-emerald);"></i>
+          <span id="takeScanText">Take Live Camera Scan</span>
+        </button>
+      </div>
+
+      <!-- Location & Climate Options -->
+      <div>
+        <div class="panel-section-title">
+          <i class="fa-solid fa-location-dot"></i> <span id="climateTitle">Regional Climate</span>
+        </div>
+        
+        <form id="analysisForm" onsubmit="handleFormSubmit(event)">
+          <div class="form-group">
+            <label for="location" id="farmingZoneLabel">Farming Zone</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="location" class="form-control" value="Nagpur" style="flex: 1;">
+              <button type="button" class="btn-geo" onclick="detectGPSLocation()" title="Detect GPS coordinates">
+                <i class="fa-solid fa-location-crosshairs"></i>
+              </button>
+            </div>
+            <span id="geoStatus" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 0.2rem; display: block;">Detect coordinates via browser GPS.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-group" style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+              <input type="checkbox" id="applyShadow" checked style="accent-color: var(--accent-emerald);">
+              <span id="applyShadowText" style="font-size: 0.8rem; color: var(--text-muted);">Apply CLAHE Shadow Removal</span>
+            </label>
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-submit">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span id="submitBtnText">Run Diagnostic Pipeline</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Quick presets -->
+      <div>
+        <div class="panel-section-title">
+          <i class="fa-solid fa-vial-class"></i> <span id="presetTitle">Preset Samples</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Apple Scab')">
+            <i class="fa-solid fa-apple-whole" style="color: var(--accent-amber);"></i> Apple Scab
+          </button>
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Apple Black Rot')">
+            <i class="fa-solid fa-apple-whole" style="color: var(--accent-amber);"></i> Apple Black Rot
+          </button>
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Cotton Bacterial Blight')">
+            <i class="fa-solid fa-cloud-sun" style="color: var(--accent-teal);"></i> Cotton Blight
+          </button>
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Cotton Leaf Curl Virus')">
+            <i class="fa-solid fa-cloud-sun" style="color: var(--accent-teal);"></i> Cotton Curl
+          </button>
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Fungal Leaf')">
+            <i class="fa-solid fa-leaf" style="color: var(--accent-emerald);"></i> Hibiscus Fungal
+          </button>
+          <button class="btn-api-key" style="justify-content: flex-start;" onclick="loadPresetSample('Healthy')">
+            <i class="fa-solid fa-leaf" style="color: var(--accent-emerald);"></i> Healthy Leaf
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Main Dashboard Console -->
+    <main class="main-dashboard">
+      
+      <!-- Welcoming State Placeholder -->
+      <div id="placeholderCard" class="placeholder-view">
+        <div class="placeholder-icon">
+          <i class="fa-solid fa-microscope"></i>
+        </div>
+        <h2 id="placeholderTitle">Multi-Crop Console Ready</h2>
+        <p id="placeholderDesc" style="color: var(--text-muted); max-width: 500px; font-size: 0.95rem; margin-top: 0.5rem; line-height: 1.5;">
+          Select a sample preset from the sidebar or upload a leaf image to generate PyTorch & YOLO spot detections, regional weather risks, and localized voice advisories.
+        </p>
+      </div>
+
+      <!-- Diagnostic Dashboard Contents (Initially Hidden) -->
+      <div id="resultsContent" style="display: none; flex-direction: column; gap: 1.8rem;">
+        
+        <!-- Header row with PDF & Voice Advisory -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <span id="agronomicReportLabel" style="font-size: 0.8rem; font-weight: 800; color: var(--accent-emerald); text-transform: uppercase;">Agronomic Diagnostic Report</span>
+            <h2 id="resDiseaseName" style="font-size: 1.8rem; margin-top: 0.2rem;">Cotton Bacterial Blight</h2>
+          </div>
+          
+          <div style="display: flex; gap: 0.8rem;">
+            <a href="/generate-pdf" class="btn-submit" style="width: auto; padding: 0.6rem 1.4rem;">
+              <i class="fa-solid fa-file-pdf"></i> <span id="pdfReportText">PDF Report</span>
+            </a>
+            <button id="voiceBtn" class="btn-api-key" onclick="toggleVoiceAdvisory()">
+              <i class="fa-solid fa-volume-high" style="color: var(--accent-emerald);"></i>
+              <span id="voiceBtnText">Listen Advisory</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. Visual Comparison Pane with interactive tabs -->
+        <div class="glass-card visual-card">
+          <div class="tabs-row">
+            <button id="tabRawBtn" class="tab-btn active-tab" onclick="switchVisualTab('raw')">Original Upload</button>
+            <button id="tabClaheBtn" class="tab-btn" onclick="switchVisualTab('clahe')">CLAHE Shadow Removal</button>
+            <button id="tabYoloBtn" class="tab-btn" onclick="switchVisualTab('yolo')">YOLO Spot Detection</button>
+          </div>
+          
+          <div class="visual-display-pane">
+            <img id="resDisplayImg" src="" alt="Diagnostic Leaf View">
+          </div>
+        </div>
+
+        <!-- Two Column Widgets Row -->
+        <div class="dashboard-grid">
+          
+          <!-- Widget 1: Live Climate & Soil Profile -->
+          <div class="glass-card widget-card">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-cloud-sun" style="color: var(--accent-teal);"></i> <span id="climateSoilTitleText">Live Climate & Soil Profile</span>
+            </h3>
+            <div class="weather-widget-row">
+              <div class="weather-brief">
+                <i class="fa-solid fa-temperature-high" style="font-size: 2.2rem; color: var(--accent-amber);"></i>
+                <div>
+                  <div class="weather-temp-num" id="resWeatherTemp">28.5°C</div>
+                  <div id="resWeatherDesc" style="font-size: 0.85rem; color: var(--text-muted);">Scattered Clouds</div>
+                </div>
+              </div>
+
+              <div class="weather-stats-list">
+                <div class="weather-stat-item">
+                  <i class="fa-solid fa-droplet" style="color: var(--accent-teal);"></i>
+                  <span>Humidity: <strong id="resWeatherHumidity">65%</strong></span>
+                </div>
+                <div class="weather-stat-item">
+                  <i class="fa-solid fa-wind" style="color: var(--accent-emerald);"></i>
+                  <span>Wind: <strong id="resWeatherWind">3.2 m/s</strong></span>
+                </div>
+                <div class="weather-stat-item">
+                  <i class="fa-solid fa-cloud-showers-water" style="color: var(--accent-amber);"></i>
+                  <span>Location: <strong id="resWeatherLocation">Nagpur</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inferred Soil Box -->
+            <div style="margin-top: 1.2rem; border-top: 1px solid var(--border-color); padding-top: 0.8rem;">
+              <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Soil Texture Classification</span>
+              <div id="resSoilType" style="font-size: 0.95rem; font-weight: 700; color: var(--accent-emerald); margin: 0.15rem 0;">Vertisol Black Cotton Soil</div>
+              <div id="resSoilTexture" style="font-size: 0.82rem; color: var(--text-muted);">High clay content, poor drainage, neutral-alkaline pH.</div>
+            </div>
+          </div>
+
+          <!-- Widget 2: Smart N-P-K Nutrient Gauges -->
+          <div class="glass-card widget-card">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-flask" style="color: var(--accent-amber);"></i> <span id="npkTitleText">Smart N-P-K Target Formula</span>
+            </h3>
+            
+            <div class="npk-gauges-row">
+              <!-- Nitrogen Gauge -->
+              <div class="npk-circle-box">
+                <div class="npk-svg-wrapper">
+                  <svg class="npk-svg-circle">
+                    <circle class="npk-circle-bg" cx="35" cy="35" r="32"></circle>
+                    <circle id="nBar" class="npk-circle-bar n-bar" cx="35" cy="35" r="32"></circle>
+                  </svg>
+                  <span id="nValText" class="npk-pct-text">12</span>
+                </div>
+                <span class="npk-label">Nitrogen (N)</span>
+              </div>
+
+              <!-- Phosphorus Gauge -->
+              <div class="npk-circle-box">
+                <div class="npk-svg-wrapper">
+                  <svg class="npk-svg-circle">
+                    <circle class="npk-circle-bg" cx="35" cy="35" r="32"></circle>
+                    <circle id="pBar" class="npk-circle-bar p-bar" cx="35" cy="35" r="32"></circle>
+                  </svg>
+                  <span id="pValText" class="npk-pct-text">15</span>
+                </div>
+                <span class="npk-label">Phosphorus (P)</span>
+              </div>
+
+              <!-- Potassium Gauge -->
+              <div class="npk-circle-box">
+                <div class="npk-svg-wrapper">
+                  <svg class="npk-svg-circle">
+                    <circle class="npk-circle-bg" cx="35" cy="35" r="32"></circle>
+                    <circle id="kBar" class="npk-circle-bar k-bar" cx="35" cy="35" r="32"></circle>
+                  </svg>
+                  <span id="kValText" class="npk-pct-text">20</span>
+                </div>
+                <span class="npk-label">Potassium (K)</span>
+              </div>
+            </div>
+
+            <div style="font-size: 0.78rem; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 0.6rem; text-align: center;">
+              <strong>Soil adjustment:</strong> <span id="resSoilFertilizerTip">Clay soil retains nutrients longer.</span>
+            </div>
+          </div>
+
+          <!-- Widget 3: AI Prescription Sheet -->
+          <div class="glass-card widget-card">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-prescription-bottle-medical" style="color: var(--accent-emerald);"></i> <span id="prescriptionTitleText">AI Remediation Prescription</span>
+            </h3>
+            
+            <div class="prescription-container">
+              <div class="prescription-row">
+                <div class="prescription-row-header">Organic Compost Blend</div>
+                <div id="resOrganicFertilizer" class="prescription-row-text">Neem Cake powder (100g) + Farmyard Manure.</div>
+              </div>
+              <div class="prescription-row">
+                <div class="prescription-row-header">Foliar Chemical Spray</div>
+                <div id="resChemicalFertilizer" class="prescription-row-text">Copper Oxychloride (2.5 g/L water) or Streptocycline.</div>
+              </div>
+              <div class="prescription-row">
+                <div class="prescription-row-header">Application Schedule</div>
+                <div id="resFertilizerSchedule" class="prescription-row-text">Apply bi-weekly early morning.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widget 4: Outbreak Radar Vulnerability -->
+          <div class="glass-card widget-card">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-radar" style="color: var(--accent-rose);"></i> <span id="outbreakRadarTitleText">Outbreak Risk Radar (Nearby Hubs)</span>
+            </h3>
+            <div id="radarContainer">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Widget 4.5: Eco-Friendly & Natural Prevention Hub -->
+          <div class="glass-card widget-card" style="grid-column: 1 / -1; border-left: 4px solid var(--accent-emerald);">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-leaf" style="color: var(--accent-emerald);"></i> 🍀 <span id="naturalPreventionTitleText">Eco-Friendly & Natural Prevention Hub</span>
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem;">
+              <div>
+                <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Homemade Remedy Recipe</span>
+                <h4 id="resNaturalRemedyName" style="color: var(--accent-emerald); font-size: 1.1rem; margin: 0.2rem 0;">Cold-Pressed Neem Oil Spray</h4>
+                <p id="resNaturalDescription" style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 0.8rem;"></p>
+                
+                <div style="background: rgba(255,255,255,0.03); padding: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                  <strong style="font-size: 0.8rem; color: #fff;">Ratio / Recipe:</strong>
+                  <p id="resNaturalRecipe" style="font-size: 0.85rem; color: var(--accent-teal); font-weight: 700; margin-top: 0.15rem;"></p>
+                </div>
+              </div>
+
+              <div>
+                <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Preparation & Application Steps</span>
+                <ol id="resNaturalSteps" style="font-size: 0.85rem; color: var(--text-muted); padding-left: 1.2rem; margin-top: 0.4rem; line-height: 1.5;"></ol>
+                
+                <div style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 0.6rem;">
+                  <strong style="font-size: 0.8rem; color: #fff;"><i class="fa-solid fa-people-carry-box" style="color: var(--accent-amber);"></i> Companion Planting Prevention:</strong>
+                  <p id="resCompanionPlant" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.15rem;"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widget 5: Pathology & Diagnostic details -->
+          <div class="glass-card widget-card" style="grid-column: 1 / -1;">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-stethoscope" style="color: var(--accent-emerald);"></i> <span id="pathologyTitleText">Pathology Diagnostics & LLM Expert Insights</span>
+            </h3>
+            
+            <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem;">
+              <div>
+                <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Pathology Description</span>
+                <p id="resDiagnosis" style="font-size: 0.88rem; color: var(--text-muted); margin-top: 0.3rem; line-height: 1.5;"></p>
+                
+                <div class="expert-quote-box" style="margin-top: 1.2rem; background: rgba(34, 197, 94, 0.04); border-left: 3px solid var(--accent-emerald); padding: 0.8rem; border-radius: var(--radius-sm);">
+                  <i class="fa-solid fa-quote-left" style="color: var(--accent-emerald); font-size: 1.1rem; float: left; margin-right: 0.5rem; margin-top: 0.2rem;"></i>
+                  <span id="resExpertQuote" style="font-size: 0.85rem; font-style: italic; color: var(--text-main);"></span>
+                </div>
+              </div>
+
+              <div>
+                <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Pathogen Vectors & Targets</span>
+                
+                <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.8rem;">
+                  <div>
+                    <strong style="font-size: 0.82rem; color: var(--accent-emerald);">Organic Protocol:</strong>
+                    <ul id="resOrganicList" style="font-size: 0.82rem; color: var(--text-muted); padding-left: 1.2rem; margin-top: 0.2rem;"></ul>
+                  </div>
+                  <div>
+                    <strong style="font-size: 0.82rem; color: var(--accent-amber);">Chemical Controls:</strong>
+                    <ul id="resChemicalList" style="font-size: 0.82rem; color: var(--text-muted); padding-left: 1.2rem; margin-top: 0.2rem;"></ul>
+                  </div>
+                  <div>
+                    <strong style="font-size: 0.82rem; color: var(--text-main);">Preventive Steps:</strong>
+                    <ul id="resAdvisoryList" style="font-size: 0.82rem; color: var(--text-muted); padding-left: 1.2rem; margin-top: 0.2rem;"></ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widget 6: Conversational Agronomist chatbot -->
+          <div class="glass-card widget-card chat-panel-container">
+            <h3 class="widget-title">
+              <i class="fa-solid fa-comments" style="color: var(--accent-teal);"></i> <span id="chatbotTitleText">Ask AI Agronomic Assistant</span>
+            </h3>
+            
+            <div class="chat-messages-box" id="chatMessages">
+              <div class="chat-bubble ai">
+                Hello! Ask me any follow-up question regarding leaf spots, N-P-K nutrient deficiencies, composting recipes, or climate management!
+              </div>
+            </div>
+
+            <div class="chat-input-row">
+              <input type="text" id="chatInput" class="form-control" style="flex: 1;" placeholder="Ask: What organic compost is best for this leaf?" onkeypress="handleChatKeyPress(event)">
+              <button class="btn-submit" onclick="sendChatMessage()" style="width: auto; padding: 0.65rem 1.4rem; margin-top: 0;">
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- Camera Scanner Modal -->
+  <div class="modal-overlay" id="cameraModal">
+    <div class="glass-card modal-card">
+      <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-camera" style="color: var(--accent-emerald);"></i> Camera Leaf Scan
+        </h3>
+        <button onclick="closeCameraModal()" style="background: none; border: none; font-size: 1.8rem; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <div style="position: relative; width: 100%; height: 320px; background: #000; border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 1.2rem;">
+        <video id="cameraVideo" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+        <canvas id="cameraCanvas" style="display: none;"></canvas>
+      </div>
+
+      <div style="display: flex; gap: 0.8rem; justify-content: flex-end;">
+        <button class="btn-api-key" onclick="closeCameraModal()">Cancel</button>
+        <button class="btn-submit" onclick="captureCameraPhoto()" style="width: auto; padding: 0.65rem 1.6rem; margin-top: 0;">
+          <i class="fa-solid fa-circle-dot"></i> Capture Leaf Photo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Key Modal -->
+  <div class="modal-overlay" id="apiKeyModal">
+    <div class="glass-card modal-card">
+      <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-key" style="color: var(--accent-emerald);"></i> Configure LLM Key
+        </h3>
+        <button onclick="closeApiKeyModal()" style="background: none; border: none; font-size: 1.8rem; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.2rem;">
+        Add your Google Gemini or OpenAI API Key to generate real-time visual diagnostics.
+      </p>
+
+      <div class="form-group">
+        <label for="providerSelect">AI Provider</label>
+        <select id="providerSelect" class="form-control">
+          <option value="gemini" selected>Google Gemini (Gemini 1.5 Flash Vision)</option>
+          <option value="openai">OpenAI (GPT-4o Vision)</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.6rem;">
+        <label for="apiKeyInput">API Key</label>
+        <input type="password" id="apiKeyInput" class="form-control" placeholder="AIzaSy... or sk-...">
+      </div>
+
+      <div style="display: flex; gap: 0.8rem; justify-content: flex-end;">
+        <button class="btn-api-key" onclick="clearApiKey()" style="color: var(--accent-rose); border-color: rgba(244, 63, 94, 0.25);">Clear Key</button>
+        <button class="btn-submit" onclick="saveApiKey()" style="width: auto; padding: 0.65rem 1.4rem; margin-top: 0;">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App main script -->
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
