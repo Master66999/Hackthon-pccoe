@@ -84,6 +84,7 @@ def analyze_image():
         api_key = request.form.get("api_key", "").strip()
         provider = request.form.get("provider", "gemini").lower()
         apply_shadow = request.form.get("apply_shadow", "true").lower() == "true"
+        crop_type = request.form.get("crop_type", "").strip()
 
         # 1. Fetch Live Weather & Soil Intelligence
         weather_data = None
@@ -102,7 +103,7 @@ def analyze_image():
         }
 
         # 2. Run PyTorch CNN Inference & CLAHE Shadow Removal
-        cnn_results = classifier.predict(file_path, apply_shadow_removal=apply_shadow)
+        cnn_results = classifier.predict(file_path, apply_shadow_removal=apply_shadow, crop_type=crop_type)
         
         # Convert images to Base64
         with open(file_path, "rb") as f:

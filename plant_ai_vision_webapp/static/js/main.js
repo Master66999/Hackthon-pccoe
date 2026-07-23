@@ -14,15 +14,13 @@ let cameraStream = null;
 let isSpeaking = false;
 
 // Multi-Tab Image Storage
-let originalImageSrc = "";
-let claheImageSrc = "";
-let yoloImageSrc = "";
+let originalImageSrc = "/static/samples/healthy.jpg";
+let claheImageSrc = "/static/samples/healthy.jpg";
+let yoloImageSrc = "/static/samples/healthy.jpg";
 
 // Comprehensive Translation Dictionaries
 const TRANSLATIONS = {
   en: {
-    hero_title: "Multi-Crop Plant Leaf Diagnostics",
-    hero_subtitle: "Upload or capture Apple, Cotton, or Hibiscus leaf images to run trained disease models, live climate analysis, soil profiling, and N-P-K advice.",
     scan_input: "Scan Input",
     browse_file: "browse file",
     drag_drop: "Drag & drop leaf image here, or <span>browse file</span>",
@@ -47,8 +45,6 @@ const TRANSLATIONS = {
     chatbot_title: "Ask AI Agronomic Assistant"
   },
   hi: {
-    hero_title: "बहु-फसल पौधा पत्ता निदान",
-    hero_subtitle: "सटीक निदान, जैविक उपचार और मौसम संबंधी सलाह प्राप्त करने के लिए कपास, सेब या हिबिस्कस के पत्तों की छवि अपलोड करें।",
     scan_input: "स्कैन इनपुट",
     browse_file: "फ़ाइल चुनें",
     drag_drop: "पत्ते की छवि यहाँ खींचें, या <span>फ़ाइल चुनें</span>",
@@ -73,8 +69,6 @@ const TRANSLATIONS = {
     chatbot_title: "एआई कृषि सहायक से पूछें"
   },
   mr: {
-    hero_title: "बहु-पिक वनस्पती पान निदान",
-    hero_subtitle: "अचूक निदान, सेंद्रिय उपचार आणि हवामान सल्ला मिळवण्यासाठी कापूस, सफरचंद किंवा जास्वंद पानांचे चित्र अपलोड करा.",
     scan_input: "स्कॅन इनपुट",
     browse_file: "फाईल निवडा",
     drag_drop: "पानाचे चित्र येथे ड्रॅग करा, किंवा <span>फाईल निवडा</span>",
@@ -89,7 +83,7 @@ const TRANSLATIONS = {
     listen_advisory: "सल्ला ऐका",
     pdf_report: "पीडीएफ रिपोर्ट",
     remedy_title: "घरगुती उपाय कृती",
-    prep_steps: "तयारी आणि वापराच्या पायऱ्या",
+    prep_steps: "तैयारी आणि वापराच्या पायऱ्या",
     companion_title: "सह-लागवड प्रतिबंध:",
     climate_soil_title: "हवामान आणि माती प्रोफाइल",
     target_npk: "स्मार्ट N-P-K खत प्रमाण",
@@ -99,8 +93,6 @@ const TRANSLATIONS = {
     chatbot_title: "एआय कृषी सहाय्यकाला विचारा"
   },
   es: {
-    hero_title: "Diagnóstico de Hojas de Cultivos Múltiples",
-    hero_subtitle: "Suba o capture imágenes de hojas de manzana, algodón o hibisco para ejecutar modelos de detección de enfermedades entrenados, análisis del clima en vivo y asesoramiento de N-P-K.",
     scan_input: "Entrada de Escaneo",
     browse_file: "seleccionar archivo",
     drag_drop: "Arrastre la imagen de la hoja aquí, o <span>seleccionar archivo</span>",
@@ -166,44 +158,55 @@ const DISEASE_TRANSLATIONS = {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
-  initDragAndDrop();
   loadStoredApiKey();
   initFileInput();
+  initDefaultMockState();
 });
+
+/* Tab Router Switcher */
+function switchMainTab(tabId) {
+  const tabs = ["dashboard", "diagnostics", "weather", "riskRadar", "reports"];
+  tabs.forEach(t => {
+    // Normalise ID strings
+    const idSuffix = t === "riskRadar" ? "RiskRadar" : t.charAt(0).toUpperCase() + t.slice(1);
+    const view = document.getElementById(`tab${idSuffix}View`);
+    const nav = document.getElementById(`nav${idSuffix}`);
+    if (view) view.classList.remove("active");
+    if (nav) nav.classList.remove("active");
+  });
+
+  const activeSuffix = tabId === "risk-radar" ? "RiskRadar" : tabId.charAt(0).toUpperCase() + tabId.slice(1);
+  const activeView = document.getElementById(`tab${activeSuffix}View`);
+  const activeNav = document.getElementById(`nav${activeSuffix}`);
+  if (activeView) activeView.classList.add("active");
+  if (activeNav) activeNav.classList.add("active");
+}
 
 /* Toggle Active Language Selector */
 function changeLanguage() {
   const lang = document.getElementById("langSelect").value;
   const trans = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
-  // Apply translations to static tags using IDs
-  safeSetText("scanInputTitle", trans.scan_input);
-  safeSetHtml("dragDropText", trans.drag_drop);
-  safeSetText("takeScanText", trans.take_scan);
-  safeSetText("climateTitle", trans.climate_title);
+  const reportsLang = document.getElementById("reportsLangSelect");
+  if (reportsLang) reportsLang.value = lang;
+
+  // Apply translations
   safeSetText("farmingZoneLabel", trans.farming_zone);
   safeSetText("applyShadowText", trans.apply_clahe);
-  safeSetText("submitBtnText", trans.run_diagnostic);
-  safeSetText("presetTitle", trans.preset_title);
-  safeSetText("placeholderTitle", trans.placeholder_title);
-  safeSetText("placeholderDesc", trans.placeholder_desc);
-  safeSetText("agronomicReportLabel", trans.scan_input);
   safeSetText("pdfReportText", trans.pdf_report);
   safeSetText("voiceBtnText", trans.listen_advisory);
 
-  safeSetText("climateSoilTitleText", trans.climate_soil_title);
   safeSetText("npkTitleText", trans.target_npk);
   safeSetText("prescriptionTitleText", trans.remediation_title);
   safeSetText("outbreakRadarTitleText", trans.outbreak_radar);
-  safeSetText("naturalPreventionTitleText", trans.natural_remedy_title);
+  safeSetText("naturalPreventionTitleText", trans.natural_remedy_title || "Natural Remedies");
   safeSetText("pathologyTitleText", trans.pathology_title);
   safeSetText("chatbotTitleText", trans.chatbot_title);
 
-  // If there's an active analysis, update its display name dynamically
   if (currentAnalysis && currentAnalysis.cnn_prediction) {
     const origName = currentAnalysis.cnn_prediction.display_name;
     const transName = (DISEASE_TRANSLATIONS[lang] && DISEASE_TRANSLATIONS[lang][origName]) || origName;
-    document.getElementById("resDiseaseName").textContent = transName;
+    document.getElementById("dashboardDiagnosisName").textContent = transName;
   }
 }
 
@@ -212,21 +215,16 @@ function safeSetText(id, text) {
   if (el) el.textContent = text;
 }
 
-function safeSetHtml(id, html) {
-  const el = document.getElementById(id);
-  if (el) el.innerHTML = html;
-}
-
 /* Visual Comparison Tabs Switching */
 function switchVisualTab(tabName) {
   const tabs = ["raw", "clahe", "yolo"];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
-    if (btn) btn.classList.remove("active-tab");
+    if (btn) btn.classList.remove("active");
   });
 
   const activeBtn = document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}Btn`);
-  if (activeBtn) activeBtn.classList.add("active-tab");
+  if (activeBtn) activeBtn.classList.add("active");
 
   const displayImg = document.getElementById("resDisplayImg");
   if (tabName === "raw") displayImg.src = originalImageSrc;
@@ -234,7 +232,7 @@ function switchVisualTab(tabName) {
   else if (tabName === "yolo") displayImg.src = yoloImageSrc;
 }
 
-/* Feature 3: Live Camera Scan WebRTC Handler */
+/* Live Camera Scan WebRTC Handler */
 async function openCameraModal() {
   const modal = document.getElementById("cameraModal");
   const video = document.getElementById("cameraVideo");
@@ -286,21 +284,63 @@ function captureCameraPhoto() {
     });
 }
 
-/* Feature 5: Voice Advisory (Text-to-Speech) with multi-lingual support */
+/* Preset selection change */
+function handlePresetSelectChange(select) {
+  const sampleName = select.value;
+  if (sampleName) {
+    selectedSamplePath = null;
+    loadPresetSample(sampleName);
+  }
+}
+
+function loadPresetSample(sampleName) {
+  let filename = "";
+  let targetCrop = "Hibiscus";
+
+  if (sampleName === "Apple Scab") {
+    filename = "apple_scab.jpg";
+    targetCrop = "Apple";
+  } else if (sampleName === "Apple Black Rot") {
+    filename = "apple_black_rot.jpg";
+    targetCrop = "Apple";
+  } else if (sampleName === "Cedar Apple Rust") {
+    filename = "cedar_apple_rust.jpg";
+    targetCrop = "Apple";
+  } else if (sampleName === "Cotton Bacterial Blight") {
+    filename = "cotton_bacterial_blight.jpg";
+    targetCrop = "Cotton";
+  } else if (sampleName === "Cotton Leaf Curl Virus") {
+    filename = "cotton_curl_virus.jpg";
+    targetCrop = "Cotton";
+  } else if (sampleName === "Fungal Leaf") {
+    filename = "fungal_leaf.jpg";
+    targetCrop = "Hibiscus";
+  } else {
+    filename = "healthy.jpg";
+    targetCrop = "Hibiscus";
+  }
+
+  const cropSelect = document.getElementById("cropTypeSelect");
+  if (cropSelect) {
+    cropSelect.value = targetCrop;
+    const activeText = document.getElementById("activeCropText");
+    if (activeText) activeText.textContent = "Active: " + targetCrop;
+  }
+
+  selectedSamplePath = `/static/samples/${filename}`;
+  submitAnalysis();
+}
+
+/* Voice Advisory (Text-to-Speech) */
 function toggleVoiceAdvisory() {
   if (!currentAnalysis) {
     alert("Please run an image analysis first.");
     return;
   }
 
-  const voiceBtn = document.getElementById("voiceBtn");
-  const voiceBtnText = document.getElementById("voiceBtnText");
-
   if (isSpeaking) {
     window.speechSynthesis.cancel();
     isSpeaking = false;
-    voiceBtnText.textContent = "Listen Advisory";
-    voiceBtn.classList.remove("active-key");
     return;
   }
 
@@ -336,14 +376,10 @@ function toggleVoiceAdvisory() {
 
     utterance.onstart = () => {
       isSpeaking = true;
-      voiceBtnText.textContent = lang === "hi" ? "बोल रहा है..." : (lang === "mr" ? "बोलत आहे..." : "Speaking...");
-      voiceBtn.classList.add("active-key");
     };
 
     utterance.onend = () => {
       isSpeaking = false;
-      voiceBtnText.textContent = lang === "hi" ? "सलाह सुनें" : (lang === "mr" ? "सल्ला ऐका" : "Listen Advisory");
-      voiceBtn.classList.remove("active-key");
     };
 
     window.speechSynthesis.speak(utterance);
@@ -434,41 +470,6 @@ function initFileInput() {
   });
 }
 
-function initDragAndDrop() {
-  const dropZone = document.getElementById("dropZone");
-
-  ["dragenter", "dragover", "dragleave", "drop"].forEach(eventName => {
-    dropZone.addEventListener(eventName, e => {
-      e.preventDefault();
-      e.stopPropagation();
-    });
-  });
-
-  dropZone.addEventListener("drop", (e) => {
-    const dt = e.dataTransfer;
-    const files = dt.files;
-    if (files && files.length > 0) {
-      selectedSamplePath = null;
-      document.getElementById("fileInput").files = files;
-      submitAnalysis();
-    }
-  });
-}
-
-function loadPresetSample(sampleName) {
-  let filename = "";
-  if (sampleName === "Apple Scab") filename = "apple_scab.jpg";
-  else if (sampleName === "Apple Black Rot") filename = "apple_black_rot.jpg";
-  else if (sampleName === "Cedar Apple Rust") filename = "cedar_apple_rust.jpg";
-  else if (sampleName === "Cotton Bacterial Blight") filename = "cotton_bacterial_blight.jpg";
-  else if (sampleName === "Cotton Leaf Curl Virus") filename = "cotton_curl_virus.jpg";
-  else if (sampleName === "Fungal Leaf") filename = "fungal_leaf.jpg";
-  else filename = "healthy.jpg";
-
-  selectedSamplePath = `/static/samples/${filename}`;
-  submitAnalysis();
-}
-
 /* Pipeline Submission Controller */
 async function submitAnalysis() {
   const fileInput = document.getElementById("fileInput");
@@ -478,9 +479,11 @@ async function submitAnalysis() {
     return;
   }
 
-  const btn = document.getElementById("submitBtn");
-  btn.innerHTML = `<div class="spinner"></div> Running Pipeline...`;
-  btn.disabled = true;
+  // Set loading states
+  const camBtn = document.getElementById("dashboardCameraBtn");
+  const origCamText = camBtn.innerHTML;
+  camBtn.innerHTML = `<div class="spinner"></div> Processing...`;
+  camBtn.disabled = true;
 
   const formData = new FormData();
   if (fileInput.files[0]) {
@@ -497,6 +500,9 @@ async function submitAnalysis() {
   }
 
   formData.append("apply_shadow", document.getElementById("applyShadow").checked);
+
+  const cropSelect = document.getElementById("cropTypeSelect");
+  formData.append("crop_type", cropSelect ? cropSelect.value : "Cotton");
 
   const apiKey = localStorage.getItem("plant_ai_key");
   const provider = localStorage.getItem("plant_ai_provider") || "gemini";
@@ -523,47 +529,114 @@ async function submitAnalysis() {
     console.error(err);
     alert("Network error communicating with analysis endpoint.");
   } finally {
-    btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Run Diagnostic Pipeline`;
-    btn.disabled = false;
+    camBtn.innerHTML = origCamText;
+    camBtn.disabled = false;
   }
 }
 
 /* Render Results to Reconstructed Dashboard UI */
 function renderResults(data) {
-  document.getElementById("placeholderCard").style.display = "none";
-  document.getElementById("resultsContent").style.display = "flex";
-
   const cnn = data.cnn_prediction || {};
   const weather = data.weather_data || {};
   const fert = data.fertilizer_advice || {};
   const ai = data.ai_insights || {};
 
-  // Store Base64 Image strings for active tab switching
+  // Store Base64 Image strings for comparison tabs
   originalImageSrc = `data:image/jpeg;base64,${data.original_b64}`;
   claheImageSrc = `data:image/jpeg;base64,${data.clahe_b64}`;
   yoloImageSrc = `data:image/jpeg;base64,${data.yolo_b64}`;
 
-  // Default display tab is YOLO Spot Detection
+  // Default displays
+  document.getElementById("dashboardMainImg").src = yoloImageSrc;
+  document.getElementById("resDisplayImg").src = yoloImageSrc;
   switchVisualTab("yolo");
 
-  // Display Disease Name Header (Localized if necessary)
+  // Determine Crop & Display Type
+  const nameLower = (cnn.display_name || "").toLowerCase();
+  let cropType = "Cotton";
+  if (nameLower.includes("apple") || nameLower.includes("scab") || nameLower.includes("rust") || nameLower.includes("rot")) {
+    cropType = "Apple";
+  } else if (nameLower.includes("hibiscus") || nameLower.includes("fungal") || nameLower.includes("spotting") || nameLower.includes("wrinkled") || nameLower.includes("senescent") || nameLower.includes("edge")) {
+    cropType = "Hibiscus";
+  }
+
+  document.getElementById("activeCropText").textContent = "Active: " + cropType;
+  document.getElementById("dashboardCropName").textContent = cropType + " Leaf";
+
+  // Translate diagnosis name
   const lang = document.getElementById("langSelect").value;
   const transName = (DISEASE_TRANSLATIONS[lang] && DISEASE_TRANSLATIONS[lang][cnn.display_name]) || cnn.display_name;
-  document.getElementById("resDiseaseName").textContent = transName;
+  
+  // Set main diagnostics text
+  document.getElementById("dashboardDiagnosisName").textContent = transName;
+  const description = cnn.metadata ? cnn.metadata.description : "Plant analysis completed successfully.";
+  document.getElementById("dashboardDiagnosisDesc").textContent = description;
 
-  // Climate details
+  // Set infected / healthy status badge
+  const isHealthy = nameLower.includes("healthy");
+  const statusBadge = document.getElementById("dashboardStatusBadge");
+  if (isHealthy) {
+    statusBadge.textContent = "Healthy";
+    statusBadge.className = "status-badge healthy";
+  } else {
+    statusBadge.textContent = "Infected";
+    statusBadge.className = "status-badge infected";
+  }
+
+  // Set simulated markers / graphs overlays
+  const hasBlight = nameLower.includes("blight");
+  document.getElementById("simChartOverlay").style.display = isHealthy ? "none" : "block";
+  document.getElementById("pointerSpot1").style.display = hasBlight ? "block" : "none";
+  document.getElementById("pointerSpot2").style.display = hasBlight ? "block" : "none";
+  document.getElementById("pointerSpot3").style.display = hasBlight ? "block" : "none";
+  document.getElementById("pointerSpot4").style.display = hasBlight ? "block" : "none";
+
+  // Confidence & expert insights
+  document.getElementById("dashboardConfidence").textContent = `${cnn.confidence}%`;
+  document.getElementById("dashboardExpertInsight").textContent = `"${ai.expert_quote || fert.organic_formula || 'No immediate pathogen threats identified.'}"`;
+
+  // Field Vitals (Temperature, Humidity, Soil)
   document.getElementById("resWeatherTemp").textContent = `${weather.temperature_c}°C`;
-  document.getElementById("resWeatherDesc").textContent = weather.description;
   document.getElementById("resWeatherHumidity").textContent = `${weather.humidity_pct}%`;
-  document.getElementById("resWeatherWind").textContent = `${weather.wind_speed_ms} m/s`;
   document.getElementById("resWeatherLocation").textContent = weather.location_name || "Nagpur";
 
+  if (document.getElementById("subWeatherTemp")) {
+    document.getElementById("subWeatherTemp").textContent = `${weather.temperature_c}°C`;
+  }
+
+  const tempVal = weather.temperature_c || 25;
+  const humVal = weather.humidity_pct || 60;
+  
+  const tempLabel = document.getElementById("tempStatusLabel");
+  if (tempVal > 30) {
+    tempLabel.innerHTML = `<span class="vital-status-dot" style="background: var(--accent-rose);"></span>High`;
+    tempLabel.className = "vital-status high";
+  } else {
+    tempLabel.innerHTML = `<span class="vital-status-dot ok" style="background: var(--accent-emerald);"></span>Optimal`;
+    tempLabel.className = "vital-status ok";
+  }
+  
+  const humLabel = document.getElementById("humidityStatusLabel");
+  if (humVal > 75) {
+    humLabel.innerHTML = `<span class="vital-status-dot ok" style="background: var(--accent-emerald);"></span>Tropical`;
+    humLabel.className = "vital-status ok";
+  } else {
+    humLabel.innerHTML = `<span class="vital-status-dot ok" style="background: var(--accent-emerald);"></span>Moderate`;
+    humLabel.className = "vital-status ok";
+  }
+
+  // Soil details
   if (weather.soil) {
     document.getElementById("resSoilType").textContent = weather.soil.soil_type;
     document.getElementById("resSoilTexture").textContent = `Texture: ${weather.soil.soil_texture}`;
+    
+    if (document.getElementById("subSoilType")) {
+      document.getElementById("subSoilType").textContent = weather.soil.soil_type;
+      document.getElementById("subSoilTexture").textContent = `Texture: ${weather.soil.soil_texture}`;
+    }
   }
 
-  // Feature 2: N-P-K Progress Circular Gauges
+  // Circular N-P-K progress animation
   let n = 10, p = 10, k = 10;
   const ratioStr = fert.target_npk_ratio || "";
   const parts = ratioStr.split("-");
@@ -578,13 +651,53 @@ function renderResults(data) {
   animateNpkCircle("kBar", "kValText", k);
 
   document.getElementById("resSoilFertilizerTip").textContent = fert.soil_tip || "";
-
-  // Prescriptions
   document.getElementById("resOrganicFertilizer").textContent = fert.organic_formula;
   document.getElementById("resChemicalFertilizer").textContent = fert.chemical_dosage;
   document.getElementById("resFertilizerSchedule").textContent = fert.application_schedule;
 
-  // Outbreak Radar Card List
+  // Natural Remedies Prevention
+  if (data.natural_advisory) {
+    const nat = data.natural_advisory;
+    document.getElementById("resNaturalRemedyName").textContent = nat.remedy_name;
+    document.getElementById("resNaturalDescription").textContent = nat.description;
+    document.getElementById("resNaturalRecipe").textContent = nat.recipe;
+    document.getElementById("resCompanionPlant").textContent = nat.companion_plant;
+
+    const stepsOl = document.getElementById("resNaturalSteps");
+    stepsOl.innerHTML = "";
+    (nat.steps || []).forEach(step => {
+      stepsOl.innerHTML += `<li>${step}</li>`;
+    });
+  }
+
+  // Dynamic SVG Radar Risk Chart calculation
+  if (data.outbreak_radar && data.outbreak_radar.length > 0) {
+    const currentLocRisk = data.outbreak_radar.find(h => h.is_current) || data.outbreak_radar[0];
+    
+    const fungal = currentLocRisk.fungal_risk.score;
+    const bacterial = currentLocRisk.bacterial_risk.score;
+    const pest = currentLocRisk.pest_risk.score;
+    const rootRot = Math.min(100, Math.max(10, 100 - currentLocRisk.humidity));
+    
+    // Convert scores 0-100 to SVG diamond paths (scale 0-40 pixels around center 50,50)
+    const yFungal = 50 - (fungal / 100) * 40;
+    const xBacterial = 50 + (bacterial / 100) * 40;
+    const yPest = 50 + (pest / 100) * 40;
+    const xRootRot = 50 - (rootRot / 100) * 40;
+    
+    document.getElementById("radarRiskDiamond").setAttribute("points", `50,${yFungal} ${xBacterial},50 50,${yPest} ${xRootRot},50`);
+    
+    const maxRisk = Math.max(fungal, bacterial, pest, rootRot);
+    let radarAdviceText = "Low risks present across active agricultural zones.";
+    if (maxRisk > 75) {
+      radarAdviceText = "⚠️ High risk of pathogen outbreak! Monitor moisture levels.";
+    } else if (maxRisk > 50) {
+      radarAdviceText = "Moderate risk levels. Ensure proper crop spacing.";
+    }
+    document.getElementById("radarGeneralAdvice").textContent = radarAdviceText;
+  }
+
+  // Outbreak Risk list updates
   const radarContainer = document.getElementById("radarContainer");
   radarContainer.innerHTML = "";
   if (data.outbreak_radar && data.outbreak_radar.length > 0) {
@@ -606,25 +719,9 @@ function renderResults(data) {
     });
   }
 
-  // Natural Prevention Advisory
-  if (data.natural_advisory) {
-    const nat = data.natural_advisory;
-    document.getElementById("resNaturalRemedyName").textContent = nat.remedy_name;
-    document.getElementById("resNaturalDescription").textContent = nat.description;
-    document.getElementById("resNaturalRecipe").textContent = nat.recipe;
-    document.getElementById("resCompanionPlant").textContent = nat.companion_plant;
-
-    const stepsOl = document.getElementById("resNaturalSteps");
-    stepsOl.innerHTML = "";
-    (nat.steps || []).forEach(step => {
-      stepsOl.innerHTML += `<li>${step}</li>`;
-    });
-  }
-
-  // Pathology and LLM advice
-  document.getElementById("resDiagnosis").textContent = ai.ai_diagnosis;
-  document.getElementById("resExpertQuote").textContent = ai.expert_quote || "Spray Neem Seed Extract weekly.";
-
+  // Pathology Diagnostics
+  document.getElementById("resDiagnosis").textContent = ai.ai_diagnosis || "Analysis completed.";
+  
   const oList = document.getElementById("resOrganicList");
   oList.innerHTML = "";
   (ai.organic_remedies || []).forEach(item => oList.innerHTML += `<li>${item}</li>`);
@@ -637,7 +734,7 @@ function renderResults(data) {
   aList.innerHTML = "";
   (ai.preventive_advisory || []).forEach(item => aList.innerHTML += `<li>${item}</li>`);
 
-  // Reset Q&A Assistant messages
+  // Chatbot reset
   document.getElementById("chatMessages").innerHTML = `
     <div class="chat-bubble ai">
       Analysis complete for <strong>${transName}</strong>. Ask me any follow-up question regarding leaf spots, N-P-K nutrient deficiencies, composting recipes, or climate management!
@@ -648,13 +745,15 @@ function renderResults(data) {
 function animateNpkCircle(barId, textId, targetVal) {
   const bar = document.getElementById(barId);
   const text = document.getElementById(textId);
+  if (!bar || !text) return;
 
   text.textContent = targetVal;
-  const offset = 201 - (201 * Math.min(targetVal, 25) / 25);
+  // Offset scale from 201 down to 0
+  const offset = 220 - (220 * Math.min(targetVal, 25) / 25);
   bar.style.strokeDashoffset = offset;
 }
 
-/* Chatbot interactive handler */
+/* Chatbot keypress and send handler */
 function handleChatKeyPress(e) {
   if (e.key === "Enter") sendChatMessage();
 }
@@ -692,7 +791,7 @@ async function sendChatMessage() {
     if (data.status === "success" && data.response) {
       thinkElem.innerHTML = `${data.response.answer}<br><span style="font-size: 0.72rem; color: var(--text-dim);">— ${data.response.provider}</span>`;
     } else {
-      thinkElem.textContent = "AI chatbot currently unavailable. Follow the prescription protocol above.";
+      thinkElem.textContent = "AI chatbot currently offline. Follow the prescription protocol above.";
     }
   } catch (err) {
     const thinkElem = document.getElementById(thinkingId);
@@ -700,3 +799,101 @@ async function sendChatMessage() {
   }
   chatContainer.scrollTop = chatContainer.scrollHeight;
 }
+
+/* Pre-populate Dashboard with Cotton Bacterial Blight on startup */
+function initDefaultMockState() {
+  originalImageSrc = "/static/samples/cotton_bacterial_blight.jpg";
+  claheImageSrc = "/static/samples/cotton_bacterial_blight.jpg";
+  yoloImageSrc = "/static/samples/cotton_bacterial_blight.jpg";
+
+  document.getElementById("dashboardMainImg").src = yoloImageSrc;
+  document.getElementById("resDisplayImg").src = yoloImageSrc;
+
+  // Active Crop Text
+  document.getElementById("activeCropText").textContent = "Active: Cotton";
+  document.getElementById("dashboardCropName").textContent = "Cotton Leaf";
+
+  // Diagnosis
+  document.getElementById("dashboardDiagnosisName").textContent = "Bacterial Blight Detected";
+  document.getElementById("dashboardDiagnosisDesc").textContent = "Xanthomonas citri subsp. malvacearum identified in 3 clusters across lower foliage.";
+
+  // Status Badge
+  const statusBadge = document.getElementById("dashboardStatusBadge");
+  statusBadge.textContent = "Infected";
+  statusBadge.className = "status-badge infected";
+
+  // Overlays
+  document.getElementById("simChartOverlay").style.display = "block";
+  document.getElementById("pointerSpot1").style.display = "block";
+  document.getElementById("pointerSpot2").style.display = "block";
+  document.getElementById("pointerSpot3").style.display = "block";
+  document.getElementById("pointerSpot4").style.display = "block";
+  
+  // Custom bounding box overlay
+  document.getElementById("yoloBbox").style.display = "block";
+  document.getElementById("yoloLabel").textContent = "BLIGHT AREA 01";
+
+  // Confidence
+  document.getElementById("dashboardConfidence").textContent = "84%";
+
+  // Expert Insight
+  document.getElementById("dashboardExpertInsight").textContent = `"Analysis indicates early-stage bacterial blight exacerbated by high humidity. Immediate application of copper-based bactericides is recommended. Focus on systemic irrigation management to reduce leaf..."`;
+
+  // Field Vitals
+  document.getElementById("resWeatherTemp").textContent = "32.4°C";
+  document.getElementById("resWeatherHumidity").textContent = "78%";
+  document.getElementById("resWeatherLocation").textContent = "Nagpur Belt";
+  
+  const tempLabel = document.getElementById("tempStatusLabel");
+  tempLabel.innerHTML = `<span class="vital-status-dot" style="background: var(--accent-rose);"></span>High`;
+  tempLabel.className = "vital-status high";
+
+  const humLabel = document.getElementById("humidityStatusLabel");
+  humLabel.innerHTML = `<span class="vital-status-dot ok" style="background: var(--accent-emerald);"></span>Tropical`;
+  humLabel.className = "vital-status ok";
+
+  // Soil
+  document.getElementById("resSoilType").textContent = "Black Cotton Vertisol Clay";
+  document.getElementById("resSoilTexture").textContent = "Depth: 1.2m | Drainage: Low";
+
+  // SVG Radar Chart points
+  document.getElementById("radarRiskDiamond").setAttribute("points", "50,18 86,50 50,62 22,50");
+  document.getElementById("radarGeneralAdvice").textContent = "⚠️ High risk of pathogen outbreak! Monitor moisture levels.";
+
+  // NPK gauges animation
+  animateNpkCircle("nBar", "nValText", 5);
+  animateNpkCircle("pBar", "pValText", 10);
+  animateNpkCircle("kBar", "kValText", 20);
+
+  // Remedies lists setup
+  document.getElementById("resOrganicFertilizer").textContent = "Mix Neem Cake Powder (100g) + Wood Ash (50g) + Bio-potash into root zone.";
+  document.getElementById("resChemicalFertilizer").textContent = "Muriate of Potash (MOP) 2g/L water foliar spray + Potassium Nitrate (13-0-45).";
+  document.getElementById("resFertilizerSchedule").textContent = "Apply bi-weekly until new healthy leaf flushes appear.";
+
+  document.getElementById("resNaturalRemedyName").textContent = "Fermented Sour Buttermilk Spray";
+  document.getElementById("resNaturalDescription").textContent = "Lactic acid bacteria act as bio-agents to suppress Xanthomonas bacteria.";
+  document.getElementById("resNaturalRecipe").textContent = "1 Liter Sour Buttermilk + 10 Liters Water + 50g Turmeric";
+  document.getElementById("resCompanionPlant").textContent = "Cowpea (acts as a cover crop and nitrogen fixer).";
+  
+  const stepsOl = document.getElementById("resNaturalSteps");
+  if (stepsOl) {
+    stepsOl.innerHTML = `
+      <li>Ferment fresh buttermilk in a shaded plastic container for 4-5 days.</li>
+      <li>Add turmeric powder and dilute with 10 liters of clean water.</li>
+      <li>Spray infected crop canopy immediately at first sign of spots.</li>
+    `;
+  }
+
+  // Pathology lists setup
+  document.getElementById("resDiagnosis").textContent = "Angular water-soaked spots on leaves caused by Xanthomonas citri pv. malvacearum, leading to foliage browning and leaf drop.";
+  
+  const oList = document.getElementById("resOrganicList");
+  if (oList) oList.innerHTML = "<li>Spray Neem seed kernel extract (5%) or Copper Hydroxide.</li>";
+  
+  const cList = document.getElementById("resChemicalList");
+  if (cList) cList.innerHTML = "<li>Streptocycline (100 ppm) + Copper Oxychloride 50% WP (2.5 g/L water).</li>";
+
+  const aList = document.getElementById("resAdvisoryList");
+  if (aList) aList.innerHTML = "<li>Angular dark brown lesions</li><li>Water-soaked leaf undersides</li><li>Vein necrosis</li>";
+}
+
