@@ -41,7 +41,7 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max upload
 print("[App] Initializing PyTorch Plant Classifier...")
 classifier = PlantDiseaseClassifier()
 
-# Global memory storage for last analysis data (for PDF generation)
+# Global memory storage mapping analysis_id -> analysis data (for concurrent PDF generation)
 last_analysis_store = {}
 
 def numpy_bgr_to_base64(img_bgr):
@@ -131,6 +131,29 @@ def analyze_image():
             provider=provider
         )
 
+        # Dynamic LLM visual override self-correction
+        if ai_insights:
+            override_crop = ai_insights.get("detected_crop_override")
+            override_disease = ai_insights.get("detected_disease_override")
+            
+            if override_crop and str(override_crop).strip().lower() != "null" and str(override_crop).strip() != "":
+                detected_crop = str(override_crop).strip().title()
+                if detected_crop in ["Apple", "Cotton", "Hibiscus"]:
+                    cnn_results["crop_type"] = detected_crop
+                    
+            if override_disease and str(override_disease).strip().lower() != "null" and str(override_disease).strip() != "":
+                detected_disease = str(override_disease).strip()
+                cnn_results["prediction"] = detected_disease
+                cnn_results["display_name"] = detected_disease
+                cnn_results["confidence"] = 99.0
+                
+                # Recalculate smart advisors for the corrected disease
+                fertilizer_advice = FertilizerRecommenderService.calculate_npk_recommendation(
+                    disease_name=detected_disease,
+                    soil_info=weather_data.get("soil", {}) if weather_data else {}
+                )
+                natural_advisory = OrganicAdvisoryService.get_natural_advisory(detected_disease)
+
         response_data = {
             "status": "success",
             "analysis_id": str(int(time.time())),
@@ -143,18 +166,24 @@ def analyze_image():
             "outbreak_radar": outbreak_radar,
             "natural_advisory": natural_advisory,
             "cnn_prediction": {
+                "crop_type": cnn_results.get("crop_type", crop_type),
                 "disease_name": cnn_results["prediction"],
                 "display_name": cnn_results["display_name"],
                 "confidence": cnn_results["confidence"],
                 "top_3": cnn_results["top_3"],
-                "metadata": cnn_results["metadata"]
+                "metadata": cnn_results.get("metadata", {})
             },
             "ai_insights": ai_insights,
             "context": context_params
         }
 
-        # Store for PDF generation
-        last_analysis_store = response_data
+        # Store for PDF generation (keyed by analysis_id)
+        last_analysis_store[response_data["analysis_id"]] = response_data
+        
+        # Manage memory usage by retaining only the last 50 analyses
+        if len(last_analysis_store) > 50:
+            oldest_key = next(iter(last_analysis_store))
+            last_analysis_store.pop(oldest_key, None)
 
         return jsonify(response_data)
 
@@ -166,11 +195,18 @@ def analyze_image():
 def handle_generate_pdf():
     """Generate and return downloadable PDF diagnostic report."""
     try:
-        data = last_analysis_store
-        if not data:
+        analysis_id = request.args.get("analysis_id") or request.form.get("analysis_id")
+        
+        if analysis_id and analysis_id in last_analysis_store:
+            data = last_analysis_store[analysis_id]
+        elif last_analysis_store:
+            # Fallback to the latest analysis
+            latest_id = list(last_analysis_store.keys())[-1]
+            data = last_analysis_store[latest_id]
+            analysis_id = latest_id
+        else:
             return "No analysis data available to generate PDF.", 400
 
-        analysis_id = data.get("analysis_id", str(int(time.time())))
         pdf_filename = f"plant_vision_report_{analysis_id}.pdf"
         pdf_path = os.path.join(app.config['REPORTS_FOLDER'], pdf_filename)
 
@@ -189,7 +225,12 @@ def handle_llm_query():
         data = request.json or {}
         question = data.get("question", "")
         analysis = data.get("analysis", {})
+        analysis_id = data.get("analysis_id")
         api_key = data.get("api_key", "").strip()
+
+        # Fallback to memory store if analysis payload is not fully sent but ID is present
+        if not analysis and analysis_id:
+            analysis = last_analysis_store.get(analysis_id, {})
 
         if not question:
             return jsonify({"status": "error", "message": "Question cannot be empty."}), 400

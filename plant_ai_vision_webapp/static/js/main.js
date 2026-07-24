@@ -419,12 +419,28 @@ function detectGPSLocation() {
 function loadStoredApiKey() {
   const key = localStorage.getItem("plant_ai_key");
   const provider = localStorage.getItem("plant_ai_provider") || "gemini";
+  const engineStatus = document.getElementById("aiEngineStatus");
 
   if (key) {
     document.getElementById("apiKeyInput").value = key;
     document.getElementById("providerSelect").value = provider;
     document.getElementById("apiKeyBtn").classList.add("active-key");
     document.getElementById("apiKeyBtnText").textContent = "Key Active";
+    
+    if (engineStatus) {
+      const providerName = provider === "openai" ? "GPT-4o Vision" : "Gemini 1.5 Vision";
+      engineStatus.innerHTML = `<i class="fa-solid fa-circle-check" style="color: var(--accent-emerald);"></i> AI Cloud: ${providerName}`;
+      engineStatus.className = "engine-status-badge cloud";
+    }
+  } else {
+    document.getElementById("apiKeyInput").value = "";
+    document.getElementById("apiKeyBtn").classList.remove("active-key");
+    document.getElementById("apiKeyBtnText").textContent = "Configure AI Key";
+    
+    if (engineStatus) {
+      engineStatus.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color: var(--accent-amber);"></i> AI Local: Built-in Heuristics`;
+      engineStatus.className = "engine-status-badge local";
+    }
   }
 }
 
@@ -445,6 +461,7 @@ function saveApiKey() {
     localStorage.setItem("plant_ai_provider", provider);
     document.getElementById("apiKeyBtn").classList.add("active-key");
     document.getElementById("apiKeyBtnText").textContent = "Key Active";
+    loadStoredApiKey();
   } else {
     clearApiKey();
   }
@@ -454,9 +471,7 @@ function saveApiKey() {
 function clearApiKey() {
   localStorage.removeItem("plant_ai_key");
   localStorage.removeItem("plant_ai_provider");
-  document.getElementById("apiKeyInput").value = "";
-  document.getElementById("apiKeyBtn").classList.remove("active-key");
-  document.getElementById("apiKeyBtnText").textContent = "Configure AI Key";
+  loadStoredApiKey();
 }
 
 /* File Picker Handling */
@@ -541,6 +556,12 @@ function renderResults(data) {
   const fert = data.fertilizer_advice || {};
   const ai = data.ai_insights || {};
 
+  // Update dynamic PDF download link with unique analysis ID
+  const pdfBtn = document.getElementById("pdfDownloadLink");
+  if (pdfBtn && data.analysis_id) {
+    pdfBtn.href = `/generate-pdf?analysis_id=${data.analysis_id}`;
+  }
+
   // Store Base64 Image strings for comparison tabs
   originalImageSrc = `data:image/jpeg;base64,${data.original_b64}`;
   claheImageSrc = `data:image/jpeg;base64,${data.clahe_b64}`;
@@ -551,17 +572,23 @@ function renderResults(data) {
   document.getElementById("resDisplayImg").src = yoloImageSrc;
   switchVisualTab("yolo");
 
-  // Determine Crop & Display Type
-  const nameLower = (cnn.display_name || "").toLowerCase();
-  let cropType = "Cotton";
-  if (nameLower.includes("apple") || nameLower.includes("scab") || nameLower.includes("rust") || nameLower.includes("rot")) {
-    cropType = "Apple";
-  } else if (nameLower.includes("hibiscus") || nameLower.includes("fungal") || nameLower.includes("spotting") || nameLower.includes("wrinkled") || nameLower.includes("senescent") || nameLower.includes("edge")) {
-    cropType = "Hibiscus";
+  // Determine Crop & Display Type based on backend auto-detection
+  let cropType = cnn.crop_type || "Cotton";
+  
+  // Sync the crop selector dropdown to correct user errors
+  const cropSelect = document.getElementById("cropTypeSelect");
+  const isAuto = (cropSelect && cropSelect.value === "Auto-Detect");
+  if (cropSelect && !isAuto && cropSelect.value !== cropType) {
+    cropSelect.value = cropType;
   }
 
   document.getElementById("activeCropText").textContent = "Active: " + cropType;
-  document.getElementById("dashboardCropName").textContent = cropType + " Leaf";
+  document.getElementById("dashboardCropName").textContent = cropType + " Leaf" + (isAuto ? " (Auto-Detected)" : " (Manual)");
+  
+  const warnElem = document.getElementById("cropDetectionWarning");
+  if (warnElem) {
+    warnElem.style.display = isAuto ? "block" : "none";
+  }
 
   // Translate diagnosis name
   const lang = document.getElementById("langSelect").value;
@@ -703,10 +730,11 @@ function renderResults(data) {
   if (data.outbreak_radar && data.outbreak_radar.length > 0) {
     data.outbreak_radar.forEach(hub => {
       const maxRisk = Math.max(hub.fungal_risk.score, hub.bacterial_risk.score, hub.pest_risk.score);
+      const coordStr = (hub.latitude !== undefined && hub.latitude !== null) ? ` <span style="font-size: 0.68rem; color: var(--text-dim); font-weight: normal;">(${hub.latitude.toFixed(2)}, ${hub.longitude.toFixed(2)})</span>` : '';
       radarContainer.innerHTML += `
         <div class="radar-hub-item">
           <div class="radar-hub-header">
-            <span class="radar-hub-name">${hub.is_current ? '📍 ' : ''}${hub.city}</span>
+            <span class="radar-hub-name">${hub.is_current ? '📍 ' : ''}${hub.city}${coordStr}</span>
             <span style="font-size: 0.72rem; color: ${maxRisk > 60 ? 'var(--accent-rose)' : 'var(--accent-emerald)'}; font-weight: 700;">
               Risk: ${maxRisk}%
             </span>
@@ -781,6 +809,7 @@ async function sendChatMessage() {
       body: JSON.stringify({
         question: text,
         analysis: currentAnalysis,
+        analysis_id: currentAnalysis ? currentAnalysis.analysis_id : null,
         api_key: apiKey
       })
     });

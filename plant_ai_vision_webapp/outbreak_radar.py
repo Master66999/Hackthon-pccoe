@@ -15,15 +15,53 @@ class OutbreakRadarService:
         user_temp = user_weather.get("temperature_c", 28.5) if user_weather else 28.5
         user_humidity = user_weather.get("humidity_pct", 68) if user_weather else 68
         user_loc = user_weather.get("location_name", "Your Region") if user_weather else "Your Region"
+        
+        user_lat = user_weather.get("latitude") if user_weather else 21.1458
+        user_lon = user_weather.get("longitude") if user_weather else 79.0882
 
-        # Surrounding regional farming hubs
+        # Base location name (strip coordinates/country codes for cleaner sub-region names)
+        base_name = user_loc.split(",")[0].strip()
+        if base_name.startswith("GPS"):
+            base_name = "Local Field"
+
+        # Initialize surrounding sub-regions dynamically
         hubs = [
-            {"city": user_loc, "temp": user_temp, "humidity": user_humidity, "is_current": True},
-            {"city": "Nagpur Belt", "temp": 29.0, "humidity": 78, "is_current": False},
-            {"city": "Nashik Valley", "temp": 26.5, "humidity": 82, "is_current": False},
-            {"city": "Pune Agricultural Zone", "temp": 27.2, "humidity": 74, "is_current": False},
-            {"city": "Lubbock Agronomic Hub", "temp": 32.0, "humidity": 45, "is_current": False},
+            {
+                "city": f"{base_name} (Current Site)", 
+                "temp": user_temp, 
+                "humidity": user_humidity, 
+                "latitude": user_lat,
+                "longitude": user_lon,
+                "is_current": True
+            }
         ]
+
+        # Compass direction sub-regions (suffix, lat_offset, lon_offset)
+        regions = [
+            ("North District", 0.12, 0.0),
+            ("East Valley", 0.0, 0.15),
+            ("South Agronomic Zone", -0.12, 0.0),
+            ("West Foothills", 0.0, -0.15)
+        ]
+
+        # Use consistent random seed based on location name to keep results stable between requests
+        import random
+        seed_val = sum(ord(c) for c in base_name)
+        rng = random.Random(seed_val)
+
+        for suffix, lat_off, lon_off in regions:
+            # Simulate local microclimate variations
+            temp_offset = round(rng.uniform(-1.5, 1.5), 1)
+            hum_offset = rng.randint(-7, 7)
+
+            hubs.append({
+                "city": f"{base_name} {suffix}",
+                "temp": round(user_temp + temp_offset, 1),
+                "humidity": max(10, min(100, user_humidity + hum_offset)),
+                "latitude": round((user_lat or 21.1458) + lat_off, 4),
+                "longitude": round((user_lon or 79.0882) + lon_off, 4),
+                "is_current": False
+            })
 
         radar_results = []
         for h in hubs:
@@ -47,6 +85,8 @@ class OutbreakRadarService:
 
             radar_results.append({
                 "city": h["city"],
+                "latitude": h.get("latitude"),
+                "longitude": h.get("longitude"),
                 "temp": temp,
                 "humidity": hum,
                 "is_current": h.get("is_current", False),

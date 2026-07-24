@@ -18,6 +18,19 @@ class PlantAIService:
         with open(image_path, "rb") as img_file:
             return base64.b64encode(img_file.read()).decode("utf-8")
 
+    @staticmethod
+    def _clean_json_response(raw_text):
+        """Clean markdown code fences from LLM text responses for reliable JSON parsing."""
+        if not raw_text:
+            return "{}"
+        raw_text = raw_text.strip()
+        first_brace = raw_text.find("{")
+        last_brace = raw_text.rfind("}")
+        if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+            return raw_text[first_brace:last_brace + 1].strip()
+        return raw_text
+
+
     @classmethod
     def generate_image_intelligence(cls, image_path, cnn_results, context_params, weather_data=None, api_key=None, provider="gemini"):
         """
@@ -100,7 +113,9 @@ Provide a comprehensive json report with the following structure:
   "preventive_advisory": ["Watering advisory based on live weather...", "Soil amendment tip for {soil_type}...", "Sunlight/Humidity control..."],
   "climate_risk": "Assessment of current live weather ({temp}°C, {humidity}% humidity, {condition}) on disease spread",
   "yield_impact_risk": "High / Moderate / Minimal risk to harvest",
-  "expert_quote": "A 1-sentence actionable advice tailored for this crop in {loc_name}"
+  "expert_quote": "A 1-sentence actionable advice tailored for this crop in {loc_name}",
+  "detected_crop_override": "If the model says the crop is {crop} but you visually identify this leaf is actually Apple, Cotton, or Hibiscus, write the correct crop name here. Otherwise, write null.",
+  "detected_disease_override": "If the model prediction is wrong and you visually identify a different disease, write the correct disease name here. Otherwise, write null."
 }}
 Return ONLY valid JSON.
 """
@@ -129,7 +144,8 @@ Return ONLY valid JSON.
         if resp.status_code == 200:
             data = resp.json()
             raw_text = data['candidates'][0]['content']['parts'][0]['text']
-            parsed = json.loads(raw_text)
+            clean_text = cls._clean_json_response(raw_text)
+            parsed = json.loads(clean_text)
             parsed["ai_provider_used"] = f"Google Gemini 1.5 Vision + OpenWeather ({loc_name})"
             return parsed
         else:
@@ -158,7 +174,9 @@ Return JSON:
   "preventive_advisory": ["Weather-based advisory", "Soil tip"],
   "climate_risk": "Climate risk analysis",
   "yield_impact_risk": "Moderate/High/Low",
-  "expert_quote": "Key recommendation"
+  "expert_quote": "Key recommendation",
+  "detected_crop_override": "Write 'Apple', 'Cotton', or 'Hibiscus' if the model misidentified the leaf, else null",
+  "detected_disease_override": "Correct disease name if model was wrong, else null"
 }}
 """
 
@@ -189,7 +207,8 @@ Return JSON:
         if resp.status_code == 200:
             data = resp.json()
             raw_text = data['choices'][0]['message']['content']
-            parsed = json.loads(raw_text)
+            clean_text = cls._clean_json_response(raw_text)
+            parsed = json.loads(clean_text)
             parsed["ai_provider_used"] = f"OpenAI GPT-4o Vision + OpenWeather ({loc_name})"
             return parsed
         else:

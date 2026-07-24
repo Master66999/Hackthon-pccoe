@@ -1078,3 +1078,30 @@ body {
   color: #fff;
   font-weight: 600;
 }
+
+/* Engine status badge in header */
+.engine-status-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.4rem 0.8rem;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  user-select: none;
+}
+
+.engine-status-badge.local {
+  color: var(--accent-amber);
+  border-color: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.04);
+}
+
+.engine-status-badge.cloud {
+  color: var(--accent-emerald);
+  border-color: rgba(0, 230, 118, 0.15);
+  background: rgba(0, 230, 118, 0.04);
+}
+
