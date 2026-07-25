@@ -555,9 +555,11 @@ function renderResults(data) {
   const weather = data.weather_data || {};
   const fert = data.fertilizer_advice || {};
   const ai = data.ai_insights || {};
+  const nameLower = (cnn.display_name || "").toLowerCase();
 
   // Update dynamic PDF download link with unique analysis ID
   const pdfBtn = document.getElementById("pdfDownloadLink");
+
   if (pdfBtn && data.analysis_id) {
     pdfBtn.href = `/generate-pdf?analysis_id=${data.analysis_id}`;
   }

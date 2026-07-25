@@ -6,6 +6,7 @@
   <title>Plant AI Vision & Soil Intelligence Console</title>
   <meta name="description" content="Premium multi-crop plant pathology platform integrating ResNet-18, YOLOv8, Open-Meteo geocoding, soil diagnostics, N-P-K recommendation engine, and client-side translation.">
   
+  <!-- FontAwesome & Custom Design Stylesheets -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
@@ -18,18 +19,18 @@
       <div class="sidebar-header">
         
         <!-- App Brand Logo -->
-        <div style="display: flex; align-items: center; gap: 0.65rem;">
-          <div style="width: 32px; height: 32px; background: var(--accent-emerald); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #000; font-size: 1.1rem; font-weight: 800;">
+        <div class="brand-container" style="display: flex; align-items: center; gap: 0.65rem;">
+          <div class="brand-logo" style="width: 32px; height: 32px; background: var(--accent-emerald); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #000; font-size: 1.1rem; font-weight: 800;">
             <i class="fa-solid fa-leaf"></i>
           </div>
-          <span style="font-size: 1.1rem; font-weight: 800; color: #fff; letter-spacing: -0.02em;">Plant AI Vision</span>
+          <span class="brand-name" style="font-size: 1.1rem; font-weight: 800; color: #fff; letter-spacing: -0.02em;">Plant AI Vision</span>
         </div>
 
-        <!-- Crop Selection (Mockup Styled) -->
-        <div style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1.2rem; padding-left: 0.4rem;">
-          <span style="font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; font-weight: 800; letter-spacing: 0.05em; display: block; margin-bottom: 0.3rem;">Crop Selection</span>
-          <div style="display: flex; align-items: center; gap: 0.25rem;">
-            <span style="font-size: 0.95rem; font-weight: 700; color: var(--text-muted);">Active: </span>
+        <!-- Crop Selection Section -->
+        <div class="crop-selector-box" style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1.2rem; padding-left: 0.4rem;">
+          <span class="selector-label" style="font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; font-weight: 800; letter-spacing: 0.05em; display: block; margin-bottom: 0.3rem;">Crop Selection</span>
+          <div class="dropdown-wrapper" style="display: flex; align-items: center; gap: 0.25rem;">
+            <span class="active-label" style="font-size: 0.95rem; font-weight: 700; color: var(--text-muted);">Active: </span>
             <select id="cropTypeSelect" class="crop-active-select" onchange="document.getElementById('activeCropText').textContent = 'Active: ' + this.value;">
               <option value="Auto-Detect" selected>🔍 Auto-Detect Crop</option>
               <option value="Cotton">Cotton</option>
@@ -41,7 +42,7 @@
         </div>
 
         <!-- Sidebar Navigation Menu Links -->
-        <nav>
+        <nav class="sidebar-nav">
           <ul class="nav-links">
             <li>
               <div id="navDashboard" class="nav-item active" onclick="switchMainTab('dashboard')">
@@ -77,13 +78,13 @@
         </nav>
       </div>
 
-      <!-- Sidebar footer links -->
+      <!-- Sidebar Footer Links -->
       <div class="sidebar-footer">
-        <div class="nav-item" onclick="alert('Help Panel: Upload or capture leaf photos to automatically trace crop diseases.')" style="padding: 0.5rem 0.8rem; font-size: 0.85rem;">
+        <div class="nav-item footer-link-help" onclick="alert('Help Panel: Upload or capture leaf photos to automatically trace crop diseases.')" style="padding: 0.5rem 0.8rem; font-size: 0.85rem;">
           <i class="fa-solid fa-circle-question"></i>
           <span>Help</span>
         </div>
-        <div class="nav-item" onclick="location.reload()" style="padding: 0.5rem 0.8rem; font-size: 0.85rem; color: var(--accent-rose);">
+        <div class="nav-item footer-link-logout" onclick="location.reload()" style="padding: 0.5rem 0.8rem; font-size: 0.85rem; color: var(--accent-rose);">
           <i class="fa-solid fa-right-from-bracket"></i>
           <span>Logout</span>
         </div>
@@ -93,9 +94,10 @@
     <!-- Right Panel Wrapper -->
     <div class="main-panel">
       
-      <!-- Top Navigation bar -->
+      <!-- Top Navigation Bar -->
       <header class="topbar">
         <div class="topbar-brand">
+          <i class="fa-solid fa-gauge-high"></i>
           <span>Plant AI Vision & Soil Intelligence</span>
         </div>
         
@@ -106,12 +108,13 @@
         </div>
 
         <div class="topbar-right">
-          <!-- Active AI engine status badge -->
+          <!-- Active AI Engine Status Badge -->
           <div id="aiEngineStatus" class="engine-status-badge local">
-            <i class="fa-solid fa-circle-exclamation" style="color: var(--accent-amber);"></i> AI Local: Built-in Heuristics
+            <i class="fa-solid fa-circle-exclamation" style="color: var(--accent-amber);"></i> 
+            <span>AI Local: Built-in Heuristics</span>
           </div>
 
-          <!-- Language Selector dropdown (hidden to match mockup header, dynamic binding retained) -->
+          <!-- Client-side Language Selector (Dynamic binding retained) -->
           <select id="langSelect" class="crop-dropdown" onchange="changeLanguage()" style="display: none;">
             <option value="en" selected>English 🇺🇸</option>
             <option value="hi">हिंदी (Hindi) 🇮🇳</option>
@@ -119,10 +122,10 @@
             <option value="es">Español (Spanish) 🇪🇸</option>
           </select>
 
-          <!-- Notification indicator -->
+          <!-- Notification Indicator -->
           <button class="topbar-icon-btn" onclick="alert('No new notifications.')" title="Notifications">
             <i class="fa-solid fa-bell"></i>
-            <span style="position: absolute; top: -3px; right: -3px; width: 6px; height: 6px; background: var(--accent-rose); border-radius: 50%;"></span>
+            <span class="notification-dot" style="position: absolute; top: -3px; right: -3px; width: 6px; height: 6px; background: var(--accent-rose); border-radius: 50%;"></span>
           </button>
           
           <!-- Settings gear triggers key modal -->
@@ -130,16 +133,16 @@
             <i class="fa-solid fa-gear"></i>
           </button>
 
-          <!-- User profile avatar -->
+          <!-- User Profile Avatar -->
           <img class="topbar-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=256&auto=format&fit=crop" alt="User profile icon">
         </div>
       </header>
 
       <!-- Scrollable workspace frame -->
-      <div class="content-frame">
+      <main class="content-frame">
         
         <!-- ==================== TAB 1: DASHBOARD VIEW ==================== -->
-        <div id="tabDashboardView" class="tab-view active dashboard-grid">
+        <section id="tabDashboardView" class="tab-view active dashboard-grid">
           
           <div class="dashboard-main-col">
             
@@ -184,7 +187,7 @@
                     <div class="sim-bar" style="height: 22px;"></div>
                     <div class="sim-bar high" style="height: 32px;"></div>
                   </div>
-                  <div style="font-size: 0.55rem; color: var(--accent-rose); font-weight: 700;">Trend: Increasing</div>
+                  <div class="trend-label" style="font-size: 0.55rem; color: var(--accent-rose); font-weight: 700;">Trend: Increasing</div>
                 </div>
 
                 <!-- Overlay action buttons inside stream -->
@@ -202,7 +205,7 @@
               <div class="live-visual-footer">
                 <div class="visual-controls-left">
                   <button class="btn-green-solid" id="dashboardCameraBtn" onclick="openCameraModal()">
-                    <i class="fa-solid fa-camera"></i> CAPTURE & ANALYZE
+                    <i class="fa-solid fa-camera"></i> CAPTURE & SCAN
                   </button>
                   <button class="btn-green-outline" onclick="document.getElementById('fileInput').click()">
                     <i class="fa-solid fa-upload"></i> UPLOAD IMAGE
@@ -228,7 +231,8 @@
                   <span class="status-badge healthy" id="dashboardStatusBadge">Healthy</span>
                 </div>
                 <div id="cropDetectionWarning" style="font-size: 0.72rem; color: var(--text-dim); margin-top: 0.28rem; display: none;">
-                  <i class="fa-solid fa-circle-info" style="color: var(--accent-emerald);"></i> Auto-detected. If wrong, select crop in sidebar & run again.
+                  <i class="fa-solid fa-circle-info" style="color: var(--accent-emerald);"></i> 
+                  <span>Auto-routed. Select manual crop from sidebar if incorrect.</span>
                 </div>
 
                 <div class="diagnosis-block">
@@ -327,10 +331,10 @@
 
           </div>
 
-        </div>
+        </section>
 
         <!-- ==================== TAB 2: DIAGNOSTICS VIEW ==================== -->
-        <div id="tabDiagnosticsView" class="tab-view subpage-container">
+        <section id="tabDiagnosticsView" class="tab-view subpage-container">
           
           <div style="display: flex; gap: 1.5rem; flex-direction: column;">
             
@@ -516,10 +520,10 @@
 
           </div>
 
-        </div>
+        </section>
 
         <!-- ==================== TAB 3: WEATHER & SOIL VIEW ==================== -->
-        <div id="tabWeatherView" class="tab-view subpage-container">
+        <section id="tabWeatherView" class="tab-view subpage-container">
           
           <div class="dashboard-cards-row">
             
@@ -590,10 +594,10 @@
 
           </div>
 
-        </div>
+        </section>
 
         <!-- ==================== TAB 4: RISK RADAR VIEW ==================== -->
-        <div id="tabRiskRadarView" class="tab-view subpage-container">
+        <section id="tabRiskRadarView" class="tab-view subpage-container">
           
           <div class="glass-card">
             <div class="card-title-row">
@@ -610,10 +614,10 @@
             </div>
           </div>
 
-        </div>
+        </section>
 
         <!-- ==================== TAB 5: REPORTS & SETTINGS VIEW ==================== -->
-        <div id="tabReportsView" class="tab-view subpage-container">
+        <section id="tabReportsView" class="tab-view subpage-container">
           
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
             
@@ -687,9 +691,9 @@
 
           </div>
 
-        </div>
+        </section>
 
-      </div>
+      </main>
 
     </div>
 
