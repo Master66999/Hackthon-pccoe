@@ -115,7 +115,7 @@ docker build -t plant-ai-vision .
 # Run the container
 docker run -p 7860:7860 -e PORT=7860 plant-ai-vision
 ```
-The application will be accessible at **`http://localhost:7860`**.
+The application will be accessible at **`http://localhost:7860`**..
 
 ---
 
