@@ -1,6 +1,6 @@
 # 🌿 Plant AI Vision & Soil Intelligence System
 
-A premium, state-of-the-art agronomic diagnostic platform that combines **Deep Learning computer vision** (PyTorch CNN & YOLOv8 object detection), **real-time climate geocoding**, **regional soil profile inference**, and **LLM visual intelligence** (Gemini & OpenAI) to provide real-time diagnosis, N-P-K fertilization calculations, localized audio advisories, and downloadable PDF reports for farmers and agronomists.
+A premium, state-of-the-art agronomic diagnostic platform that combines **Deep Learning computer vision** (PyTorch CNN & YOLOv8 object detection), **real-time climate geocoding**, **regional soil profile inference**, and **LLM intelligence** (Sarvam AI, Gemini & OpenAI) to provide real-time diagnosis, N-P-K fertilization calculations, localized audio advisories, and downloadable PDF reports for farmers and agronomists.
 
 ---
 
@@ -21,8 +21,8 @@ A premium, state-of-the-art agronomic diagnostic platform that combines **Deep L
     *   Calculates real-time agricultural vulnerability scores (Fungal Blight, Bacterial Spot, and Pest Vector risk) for surrounding farming hubs.
 *   **Eco-Friendly Remedies & Companion Planting:**
     *   Generates custom biological recipes (e.g., *Sour Buttermilk*, *NSKE 5%*, *Horsetail decoction*) and companion planting guidelines.
-*   **Vision LLM Expert & Q&A Chatbot:**
-    *   Integrates **Google Gemini 1.5** & **OpenAI GPT-4o** APIs for in-depth agronomic analysis.
+*   **LLM Agronomic Expert & Q&A Chatbot:**
+    *   Integrates **Sarvam AI (Sarvam-105B)**, **Google Gemini 1.5**, and **OpenAI GPT-4o** APIs for in-depth agronomic analysis.
     *   Provides an interactive agricultural Q&A helper for customized follow-up questions.
 *   **Client-Side Audio Advisories & Localization:**
     *   Speech Synthesis readouts of diagnostics and expert quotes in four languages: **English**, **Hindi (हिन्दी)**, **Marathi (मराठी)**, and **Spanish (Español)**.
@@ -59,7 +59,7 @@ A premium, state-of-the-art agronomic diagnostic platform that combines **Deep L
 │   ├── app.py                        # Entrypoint Flask application
 │   ├── model_engine.py               # CNN, YOLO & Feature prediction classifiers
 │   ├── weather_service.py            # Free weather/soil API service integration
-│   ├── ai_service.py                 # LLM API (Gemini/OpenAI) prompt generator
+│   ├── ai_service.py                 # LLM API (Sarvam AI/Gemini/OpenAI) prompt generator
 │   ├── fertilizer_service.py         # Smart N-P-K recommendation builder
 │   ├── outbreak_radar.py             # Agricultural risk radar calculator
 │   └── organic_service.py            # Eco-friendly remedy preparer
@@ -121,10 +121,11 @@ The application will be accessible at **`http://localhost:7860`**..
 
 ## 🔑 Environment & LLM Key Setup
 
-To enable the advanced Vision AI expert diagnosis and chat features, obtain API keys from Gemini or OpenAI.
+To enable the advanced AI expert diagnosis and chat features, obtain API keys from Sarvam AI, Gemini, or OpenAI.
 
-*   Set keys as environment variables:
+*   Set keys as environment variables (or in a `.env` file at the project root):
     ```bash
+    export SARVAM_API_KEY="your_sarvam_key_here"
     export GEMINI_API_KEY="your_gemini_key_here"
     export OPENAI_API_KEY="your_openai_key_here"
     export OPENWEATHER_API_KEY="your_openweather_key_here"

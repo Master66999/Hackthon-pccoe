@@ -428,7 +428,7 @@ function loadStoredApiKey() {
     document.getElementById("apiKeyBtnText").textContent = "Key Active";
     
     if (engineStatus) {
-      const providerName = provider === "openai" ? "GPT-4o Vision" : "Gemini 1.5 Vision";
+      const providerName = provider === "sarvam" ? "Sarvam AI" : (provider === "openai" ? "GPT-4o Vision" : "Gemini 1.5 Vision");
       engineStatus.innerHTML = `<i class="fa-solid fa-circle-check" style="color: var(--accent-emerald);"></i> AI Cloud: ${providerName}`;
       engineStatus.className = "engine-status-badge cloud";
     }
@@ -803,6 +803,7 @@ async function sendChatMessage() {
   chatContainer.scrollTop = chatContainer.scrollHeight;
 
   const apiKey = localStorage.getItem("plant_ai_key");
+  const provider = localStorage.getItem("plant_ai_provider") || "sarvam";
 
   try {
     const response = await fetch("/api/llm-query", {
@@ -812,7 +813,8 @@ async function sendChatMessage() {
         question: text,
         analysis: currentAnalysis,
         analysis_id: currentAnalysis ? currentAnalysis.analysis_id : null,
-        api_key: apiKey
+        api_key: apiKey,
+        provider: provider
       })
     });
 

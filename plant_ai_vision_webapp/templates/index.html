@@ -734,20 +734,21 @@
       </div>
 
       <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.2rem;">
-        Add your Google Gemini or OpenAI API Key to generate real-time visual diagnostics.
+        Add your Sarvam AI, Google Gemini, or OpenAI API Key to generate real-time diagnostics.
       </p>
 
       <div class="form-group">
         <label for="providerSelect">AI Provider</label>
         <select id="providerSelect" class="crop-dropdown">
-          <option value="gemini" selected>Google Gemini (Gemini 1.5 Flash Vision)</option>
+          <option value="sarvam" selected>Sarvam AI (Sarvam-105B)</option>
+          <option value="gemini">Google Gemini (Gemini 1.5 Flash Vision)</option>
           <option value="openai">OpenAI (GPT-4o Vision)</option>
         </select>
       </div>
 
       <div class="form-group" style="margin-bottom: 1.6rem;">
         <label for="apiKeyInput">API Key</label>
-        <input type="password" id="apiKeyInput" class="form-control" placeholder="AIzaSy... or sk-...">
+        <input type="password" id="apiKeyInput" class="form-control" placeholder="sk_... or AIzaSy... or sk-...">
       </div>
 
       <div style="display: flex; gap: 0.8rem; justify-content: flex-end;">

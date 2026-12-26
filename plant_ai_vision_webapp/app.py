@@ -227,6 +227,7 @@ def handle_llm_query():
         analysis = data.get("analysis", {})
         analysis_id = data.get("analysis_id")
         api_key = data.get("api_key", "").strip()
+        provider = data.get("provider", "gemini").lower()
 
         # Fallback to memory store if analysis payload is not fully sent but ID is present
         if not analysis and analysis_id:
@@ -239,7 +240,8 @@ def handle_llm_query():
             question=question,
             image_path=analysis.get("image_path"),
             previous_analysis=analysis,
-            api_key=api_key if api_key else None
+            api_key=api_key if api_key else None,
+            provider=provider
         )
 
         return jsonify({"status": "success", "response": result})

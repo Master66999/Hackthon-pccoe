@@ -1,6 +1,6 @@
 """
 Plant AI Vision - AI Service Layer
-Integrates Google Gemini / OpenAI API Key support to generate complete image intelligence,
+Integrates Sarvam AI / Google Gemini / OpenAI API Key support to generate complete image intelligence,
 incorporating live OpenWeather climate metrics and soil profile intelligence.
 """
 
@@ -8,6 +8,29 @@ import os
 import json
 import base64
 import requests
+
+
+def _load_env_file():
+    """Load key=value pairs from project .env file if not already in os.environ."""
+    env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".env"))
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+    except Exception as e:
+        print(f"[AIService] Warning: could not read .env file: {e}")
+
+
+_load_env_file()
 
 class PlantAIService:
     """LLM Integration Service for Vision & Text Agronomic Intelligence."""
@@ -32,18 +55,42 @@ class PlantAIService:
 
 
     @classmethod
+    def _resolve_provider_and_key(cls, api_key=None, provider="gemini"):
+        """Resolve effective API key and provider from explicit input or environment variables."""
+        effective_key = (
+            api_key
+            or os.environ.get("SARVAM_API_KEY")
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("OPENAI_API_KEY")
+        )
+        if not effective_key:
+            return None, provider
+
+        if effective_key.startswith("sk_"):
+            provider = "sarvam"
+        elif effective_key.startswith("sk-"):
+            provider = "openai"
+        elif effective_key.startswith("AIza") or len(effective_key) > 30:
+            if provider not in ("sarvam", "openai", "gemini"):
+                provider = "gemini"
+            elif provider != "sarvam":
+                provider = "gemini"
+
+        return effective_key, provider
+
+    @classmethod
     def generate_image_intelligence(cls, image_path, cnn_results, context_params, weather_data=None, api_key=None, provider="gemini"):
         """
-        Generate full AI intelligence report using Gemini API or OpenAI API key.
+        Generate full AI intelligence report using Sarvam AI, Gemini API, or OpenAI API key.
         Includes live OpenWeather environmental factors & inferred soil profile.
         """
-        effective_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY")
-        
-        if effective_key:
-            if effective_key.startswith("sk-"):
-                provider = "openai"
-            elif effective_key.startswith("AIza") or len(effective_key) > 30:
-                provider = "gemini"
+        effective_key, provider = cls._resolve_provider_and_key(api_key, provider)
+
+        if effective_key and provider == "sarvam":
+            try:
+                return cls._call_sarvam_api(image_path, cnn_results, context_params, weather_data, effective_key)
+            except Exception as e:
+                print(f"[AIService] Sarvam API error: {e}. Falling back to rule engine.")
 
         if effective_key and provider == "gemini":
             try:
@@ -60,12 +107,14 @@ class PlantAIService:
         return cls._generate_structured_fallback(cnn_results, context_params, weather_data)
 
     @classmethod
-    def answer_followup_question(cls, question, image_path, previous_analysis, api_key=None):
+    def answer_followup_question(cls, question, image_path, previous_analysis, api_key=None, provider="gemini"):
         """Answer user's follow-up question regarding the analyzed image."""
-        effective_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY")
-        
+        effective_key, provider = cls._resolve_provider_and_key(api_key, provider)
+
         if effective_key:
-            if effective_key.startswith("sk-"):
+            if provider == "sarvam":
+                return cls._call_sarvam_qa(question, previous_analysis, effective_key)
+            elif provider == "openai":
                 return cls._call_openai_qa(question, previous_analysis, effective_key)
             else:
                 return cls._call_gemini_qa(question, previous_analysis, effective_key)
@@ -252,6 +301,99 @@ Provide a concise, practical answer for gardeners/farmers.
         if resp.status_code == 200:
             answer = resp.json()['choices'][0]['message']['content']
             return {"answer": answer, "provider": "OpenAI GPT-4o"}
+        return cls._generate_fallback_qa(question, analysis)
+
+    @classmethod
+    def _call_sarvam_api(cls, image_path, cnn_results, context, weather, api_key):
+        """Call Sarvam AI chat completions API with CNN, weather, and soil context."""
+        url = "https://api.sarvam.ai/v1/chat/completions"
+
+        crop = cnn_results.get("crop_type") or context.get("crop_type", "Plant/Leaf")
+        loc_name = weather.get("location_name", context.get("location", "Standard Region")) if weather else context.get("location", "Standard Region")
+        temp = weather.get("temperature_c") if weather else "N/A"
+        humidity = weather.get("humidity_pct") if weather else "N/A"
+        condition = weather.get("description") if weather else "N/A"
+        soil_type = weather.get("soil", {}).get("soil_type", "Loamy Soil") if weather else "Loamy Soil"
+        soil_moisture = weather.get("soil", {}).get("moisture_status", "Moist") if weather else "Moist"
+
+        prompt = f"""You are an expert plant pathologist, agronomist, and soil scientist.
+Generate a complete plant pathology intelligence report based on the trained PyTorch CNN/YOLO detection and live weather & soil data.
+
+Trained PyTorch Model Output:
+- Primary Prediction: {cnn_results.get('display_name')}
+- Model Confidence: {cnn_results.get('confidence')}%
+- Crop Category: {crop}
+
+Live Weather & Environmental Profile:
+- Location: {loc_name}
+- Temperature: {temp}°C | Ambient Humidity: {humidity}%
+- Weather Condition: {condition}
+- Soil Classification: {soil_type}
+- Inferred Soil Moisture Status: {soil_moisture}
+
+Return ONLY valid JSON with this exact structure:
+{{
+  "ai_diagnosis": "Detailed pathology summary including expected symptoms and how current weather/soil affects this disease",
+  "pathogen_type": "Fungal / Bacterial / Viral / Environmental / Healthy",
+  "severity_index": "Low / Medium / High / Critical",
+  "organic_remedies": ["Step 1...", "Step 2...", "Step 3..."],
+  "chemical_treatments": ["Chemical 1 with dosage...", "Chemical 2..."],
+  "preventive_advisory": ["Watering advisory based on live weather...", "Soil amendment tip for {soil_type}...", "Sunlight/Humidity control..."],
+  "climate_risk": "Assessment of current live weather ({temp}°C, {humidity}% humidity, {condition}) on disease spread",
+  "yield_impact_risk": "High / Moderate / Minimal risk to harvest",
+  "expert_quote": "A 1-sentence actionable advice tailored for this crop in {loc_name}",
+  "detected_crop_override": null,
+  "detected_disease_override": null
+}}"""
+
+        payload = {
+            "model": "sarvam-105b",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2
+        }
+        headers = {
+            "api-subscription-key": api_key,
+            "Content-Type": "application/json"
+        }
+
+        resp = requests.post(url, json=payload, headers=headers, timeout=25)
+        if resp.status_code == 200:
+            data = resp.json()
+            raw_text = data["choices"][0]["message"]["content"]
+            clean_text = cls._clean_json_response(raw_text)
+            parsed = json.loads(clean_text)
+            parsed["ai_provider_used"] = f"Sarvam AI + OpenWeather ({loc_name})"
+            return parsed
+        else:
+            raise Exception(f"Sarvam API error {resp.status_code}: {resp.text}")
+
+    @classmethod
+    def _call_sarvam_qa(cls, question, analysis, api_key):
+        """Call Sarvam AI API for interactive Q&A."""
+        url = "https://api.sarvam.ai/v1/chat/completions"
+        weather = analysis.get("weather_data", {})
+        prompt = f"""You are a senior botanist and soil expert.
+Analysis Context:
+- Primary Condition: {analysis.get('cnn_prediction', {}).get('display_name')}
+- Location: {weather.get('location_name')} ({weather.get('temperature_c')}°C, {weather.get('humidity_pct')}% humidity)
+- Soil Type: {weather.get('soil', {}).get('soil_type')}
+
+User Question: "{question}"
+Provide a concise, practical answer for gardeners/farmers."""
+
+        payload = {
+            "model": "sarvam-105b",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.4
+        }
+        headers = {
+            "api-subscription-key": api_key,
+            "Content-Type": "application/json"
+        }
+        resp = requests.post(url, json=payload, headers=headers, timeout=20)
+        if resp.status_code == 200:
+            answer = resp.json()["choices"][0]["message"]["content"]
+            return {"answer": answer, "provider": "Sarvam AI"}
         return cls._generate_fallback_qa(question, analysis)
 
     @classmethod
